@@ -30,4 +30,18 @@
     }
     if (q.length) { const b = q; q = []; nfetch("/__ime-log", { method: "POST", body: JSON.stringify(b) }).catch(() => (q = b.concat(q))); }
   }, 300);
+  // page-side helpers for the driver: setup and read-back only, never typing or sending
+  const vis = (sel) => [...document.querySelectorAll(sel)].find((e) => e.offsetParent);
+  const ops = {
+    state: async () => { const g = window.openclawControlUiE2eGateway, a = document.activeElement;
+      return { run, path: location.pathname, hasFocus: document.hasFocus(), ready: (g?.socketCount?.() ?? 0) > 0 && !!vis("textarea"), active: a?.tagName, value: a?.value ?? null,
+        sent: g ? (await g.findRequests()).filter((r) => /^(chat\.send|sessions\.create)$/.test(r.method)).map((r) => [r.method, r.params?.message]) : [],
+        queue: [...document.querySelectorAll(".chat-queue__item")].map((x) => x.querySelector("textarea") ? "[editing] " + x.querySelector("textarea").value : x.querySelector(".chat-queue__text")?.textContent?.trim() ?? x.textContent.trim().slice(0, 60)) }; },
+    focus: (sel) => { vis(sel)?.focus(); return !!vis(sel); },
+    goto: (u) => { setTimeout(() => location.assign(u), 50); return 1; },
+    offline: async () => { const g = window.openclawControlUiE2eGateway; await g.setOnline(false); await g.closeLatest(); return 1; },
+    openqueue: () => { const t = document.querySelector(".chat-queue__item"); for (const [k, d] of [["click", 1], ["click", 2], ["dblclick", 2]]) t?.dispatchEvent(new MouseEvent(k, { bubbles: true, cancelable: true, detail: d })); return !!t; },
+    pref: (v) => { const ks = Object.keys(localStorage).filter((k) => k.startsWith("openclaw.control.settings.v1")); for (const k of ks) localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), chatSendShortcut: v })); return ks.length; },
+  };
+  (async () => { for (;;) { try { const c = await (await nfetch("/__cmd")).json(); if (c.id) { let v; try { v = await ops[c.op](c.arg); } catch (e) { v = { err: String(e) }; } await nfetch("/__res", { method: "POST", body: JSON.stringify({ id: c.id, v }) }); } } catch {} await new Promise((r) => setTimeout(r, 120)); } })();
 })();

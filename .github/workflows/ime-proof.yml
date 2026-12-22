@@ -1,30 +1,27 @@
-name: macOS IME probe
+name: macOS IME proof
 on: push
 permissions: { contents: read }
 jobs:
-  probe:
-    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-14, macos-15, macos-26] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+  proof:
+    strategy: { fail-fast: false, matrix: { include: [{ name: safari, app: Safari }, { name: chrome, app: Google Chrome }] } }
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env: { NAME: "${{ matrix.name }}", APP: "${{ matrix.app }}" }
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: fix/hangul-enter-sends, path: repo, fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
       - run: |
-          sw_vers; cd proof; swiftc -O ime.swift -o ime
-          ./ime trust; ./ime current; ./ime list
-          ./ime enable com.apple.inputmethod.Korean com.apple.inputmethod.Korean.2SetKorean com.apple.inputmethod.Kotoeri.RomajiTyping com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese com.apple.inputmethod.SCIM com.apple.inputmethod.SCIM.ITABC
-          ./ime select com.apple.inputmethod.Korean.2SetKorean; ./ime current
-          printf '<body style="font:40px sans-serif"><textarea autofocus style="width:90%%;height:300px;font-size:40px"></textarea><script>const t=document.querySelector("textarea");t.focus();const L=[];for(const n of["compositionstart","compositionupdate","compositionend","keydown"])t.addEventListener(n,e=>{L.push([n,e.data,e.key,e.keyCode,e.isComposing,t.value]);fetch("/log",{method:"POST",body:JSON.stringify(L)})})</script>' > index.html
-          cat > s.mjs <<'X'
-          import http from "node:http"; import fs from "node:fs";
-          http.createServer((q,r)=>{ if(q.method==="POST"){let b="";q.on("data",d=>b+=d);q.on("end",()=>{fs.writeFileSync("log-"+(/Chrome/.test(q.headers["user-agent"])?"chrome":"safari")+".json",b);r.end()})} else {r.setHeader("content-type","text/html");r.end(fs.readFileSync("index.html"))} }).listen(8000,"127.0.0.1");
-          X
-          node s.mjs & sleep 1
-          for app in "Safari" "Google Chrome"; do
-            [ "$app" = Safari ] && open -a Safari http://127.0.0.1:8000/ || open -na "Google Chrome" --args --no-first-run --no-default-browser-check --user-data-dir=/tmp/c http://127.0.0.1:8000/
-            sleep 12; osascript -e "tell application \"$app\" to activate"; sleep 2; ./ime select com.apple.inputmethod.Korean.2SetKorean
-            ./ime keys d k s s u d return d z return; sleep 2; screencapture -x "shot-${app// /}.png" || true
-          done
-          tail -c 3000 log-*.json || true
+          sw_vers; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString; "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
+          cd proof && swiftc -O ime.swift -o ime && ./ime trust && ./ime enable com.apple.inputmethod.Korean com.apple.inputmethod.Korean.2SetKorean com.apple.inputmethod.Kotoeri.RomajiTyping com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese com.apple.inputmethod.SCIM com.apple.inputmethod.SCIM.ITABC
+          cd ../repo && npm i -g corepack@latest --force >/dev/null && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile | tail -2
+      - run: cd repo && git log -1 --format='HEAD %H' && ../proof/run.sh head "$PWD"
+        timeout-minutes: 20
+      - if: always()
+        run: cd repo && git checkout -q HEAD^2 && git log -1 --format='BASE %H' && ../proof/run.sh base "$PWD"
+        timeout-minutes: 20
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: 'probe-${{ matrix.os }}', path: proof/ }
+        with: { name: "proof-${{ matrix.name }}", path: proof/out }
