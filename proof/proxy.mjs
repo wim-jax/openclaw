@@ -9,7 +9,7 @@ const s = http.createServer((q, r) => {
   const body = (f) => { let b = ""; q.on("data", (d) => (b += d)); q.on("end", () => f(JSON.parse(b))); };
   if (q.url === "/__cmd") return r.end(JSON.stringify(cmds.shift() ?? {}));
   if (q.url === "/__res") return body((o) => { waits.get(o.id)?.(o.v); waits.delete(o.id); r.end("{}"); });
-  if (q.url === "/__push") return body((o) => { const id = ++n; cmds.push({ id, ...o }); const t = setTimeout(() => { waits.delete(id); r.statusCode = 504; r.end("null"); }, 20000); waits.set(id, (v) => { clearTimeout(t); r.end(JSON.stringify(v ?? null)); }); });
+  if (q.url === "/__push") return body((o) => { const id = ++n; cmds.push({ id, ...o }); const t = setTimeout(() => { waits.delete(id); const k = cmds.findIndex((c) => c.id === id); if (k >= 0) cmds.splice(k, 1); r.statusCode = 504; r.end("null"); }, 20000); waits.set(id, (v) => { clearTimeout(t); r.end(JSON.stringify(v ?? null)); }); });
   const p = http.request({ ...UP, method: q.method, path: q.url, headers: up(q.headers) }, (u) => {
     if (!/text\/html/.test(u.headers["content-type"] || "")) { r.writeHead(u.statusCode, u.headers); return u.pipe(r); }
     const c = []; u.on("data", (d) => c.push(d)); u.on("end", () => {

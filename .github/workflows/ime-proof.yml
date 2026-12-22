@@ -5,7 +5,7 @@ jobs:
   proof:
     strategy: { fail-fast: false, matrix: { include: [{ name: safari, app: Safari }, { name: chrome, app: Google Chrome }] } }
     runs-on: macos-15-intel
-    timeout-minutes: 60
+    timeout-minutes: 80
     env: { NAME: "${{ matrix.name }}", APP: "${{ matrix.app }}" }
     steps:
       - uses: actions/checkout@v4
@@ -18,10 +18,10 @@ jobs:
           cd proof && swiftc -O ime.swift -o ime && ./ime trust && ./ime enable com.apple.inputmethod.Korean com.apple.inputmethod.Korean.2SetKorean com.apple.inputmethod.Kotoeri.RomajiTyping com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese com.apple.inputmethod.SCIM com.apple.inputmethod.SCIM.ITABC
           cd ../repo && npm i -g corepack@latest --force >/dev/null && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile | tail -2
       - run: cd repo && git log -1 --format='HEAD %H' && ../proof/run.sh head "$PWD"
-        timeout-minutes: 20
+        timeout-minutes: 30
       - if: always()
         run: cd repo && git checkout -q HEAD^2 && git log -1 --format='BASE %H' && ../proof/run.sh base "$PWD"
-        timeout-minutes: 20
+        timeout-minutes: 30
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "proof-${{ matrix.name }}", path: proof/out }
