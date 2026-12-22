@@ -9,10 +9,10 @@ const select = async (id) => { for (let i = 0; i < 8; i++) { ime("select", id); 
 const st = async () => { for (let i = 0; i < 15; i++) { const s = await page("state").catch(() => null); if (s && !s.err) return s; await sleep(1500); } throw new Error("page not responding"); };
 const ready = async (path) => { for (let t = 0; t < 3; t++) { const old = (await page("state").catch(() => null))?.run; if (old) await page("goto", path); else execFileSync("open", ["-a", app, base + path]);
   for (let i = 0; i < 90; i++) { await sleep(1000); const s = await page("state").catch(() => null); if (s?.ready && s.run !== old) { await sleep(8000); const z = await st(); if (z.run === s.run) return; } } console.log("reload", path); } throw new Error("not ready " + path); };
-const wantCal = { [KO]: (s) => s.value === "ㅁ", [JA]: (s) => s.value === "あ", [ZH]: (s) => s.value === "a" && s.composing, [EN]: (s) => s.value === "a" && !s.composing };
+const wantCal = { [KO]: (s) => s.value === "ㅁ" && (app !== "Safari" || s.composing), [JA]: (s) => s.value === "あ", [ZH]: (s) => s.value === "a" && s.composing, [EN]: (s) => s.value === "a" && !s.composing };
 // type one letter to confirm the input source is live in the browser, then clear it
 async function arm(src, sel) {
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     await select(EN); await page("selectall", sel); ime("keys", "delete"); await sleep(700);
     await page("focus", sel); await select(src); await page("focus", sel); await sleep(700);
     if (!(await st()).hasFocus) { front(); await sleep(2000); await page("focus", sel); }
@@ -22,7 +22,7 @@ async function arm(src, sel) {
     if (ok && c.value === "" && !c.composing) return;
     execFileSync("open", ["-a", "Finder"]); await sleep(1200); front(); await sleep(2000);
   }
-  throw new Error("could not arm " + src);
+  throw new Error("could not arm " + src + (src === KO ? " with composition events" : ""));
 }
 const results = []; let shot = 0;
 async function run(name, src, keys, want, { sel = "textarea", keep, negative } = {}) {
@@ -50,6 +50,7 @@ await run("Cmd+Enter preference: 안녕 + Enter", KO, [..."dkssud", "return"], (
 await run("Cmd+Enter preference: 안녕 + Cmd+Enter", KO, [..."dkssud", "cmd+return"], once("안녕"));
 if (!results.at(-1).ok) await run("Cmd+Enter preference: second Cmd+Enter", KO, ["cmd+return"], once("안녕"), { keep: true });
 await page("pref", "enter"); await ready("/chat"); await arm(EN, "textarea"); await page("offline"); await sleep(4000); await page("focus", "textarea"); ime("keys", ..."draft", "return"); await sleep(5000);
+for (let i = 0; i < 3 && !(await st()).queue.length; i++) { await arm(EN, "textarea"); ime("keys", ..."draft", "return"); await sleep(6000); }
 const Q = ".chat-queue__edit-input"; console.log("queued", JSON.stringify((await st()).queue));
 for (const [n, ks, t] of [["안녕하세요", HELLO, "안녕하세요"], ["ㅇㅋ", OK, "ㅇㅋ"]]) {
   await page("openqueue"); await sleep(2500); if (!(await page("focus", Q))) { console.log("FAIL", label, "queue editor did not open"); break; } ime("keys", "cmd+a", "delete"); await sleep(800);

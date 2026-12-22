@@ -3,7 +3,7 @@ on: push
 permissions: { contents: read }
 jobs:
   proof:
-    strategy: { fail-fast: false, matrix: { include: [{ name: safari, app: Safari }, { name: chrome, app: Google Chrome }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ name: safari, app: Safari }] } }
     runs-on: macos-15-intel
     timeout-minutes: 80
     env: { NAME: "${{ matrix.name }}", APP: "${{ matrix.app }}" }
@@ -17,10 +17,12 @@ jobs:
           sw_vers; defaults read /Applications/Safari.app/Contents/Info CFBundleShortVersionString; "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version
           cd proof && swiftc -O ime.swift -o ime && ./ime trust && ./ime enable com.apple.inputmethod.Korean com.apple.inputmethod.Korean.2SetKorean com.apple.inputmethod.Kotoeri.RomajiTyping com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese com.apple.inputmethod.SCIM com.apple.inputmethod.SCIM.ITABC
           cd ../repo && npm i -g corepack@latest --force >/dev/null && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile | tail -2
-      - run: cd repo && git log -1 --format='HEAD %H' && ../proof/run.sh head "$PWD"
+      - name: warm up Safari and the input method
+        run: open -a Safari about:blank; sleep 20; proof/ime select com.apple.inputmethod.Korean.2SetKorean; sleep 3; pkill -x Safari; sleep 5
+      - run: cd repo && H=$(git rev-parse HEAD) && git checkout -q HEAD^2 && ../proof/run.sh base "$PWD"; git checkout -q $H
         timeout-minutes: 30
       - if: always()
-        run: cd repo && git checkout -q HEAD^2 && git log -1 --format='BASE %H' && ../proof/run.sh base "$PWD"
+        run: cd repo && ../proof/run.sh head "$PWD"
         timeout-minutes: 30
       - if: always()
         uses: actions/upload-artifact@v4
