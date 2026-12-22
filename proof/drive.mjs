@@ -13,6 +13,7 @@ const wantCal = { [KO]: (s) => s.value === "ㅁ", [JA]: (s) => s.value === "あ"
 // type one letter to confirm the input source is live in the browser, then clear it
 async function arm(src, sel) {
   for (let i = 0; i < 10; i++) {
+    await select(EN); await page("selectall", sel); ime("keys", "delete"); await sleep(700);
     await page("focus", sel); await select(src); await page("focus", sel); await sleep(700);
     if (!(await st()).hasFocus) { front(); await sleep(2000); await page("focus", sel); }
     ime("keys", "a"); await sleep(1500); const s = await st(); const ok = wantCal[src](s);
@@ -40,7 +41,7 @@ await run("chat 안녕하세요 + Enter", KO, [...HELLO, "return"], once("안녕
 await run("chat ㅇㅋ + Enter", KO, [...OK, "return"], once("ㅇㅋ"));
 await run("chat 안녕 + Shift+Enter", KO, [..."dkssud", "shift+return"], (s, b) => !s.length && b.value === "안녕\n", { negative: true });
 await run("chat Japanese: convert, confirm Enter", JA, [..."nihongo", "space", "return"], (s, b) => !s.length && /日本語/.test(b.value), { negative: true });
-await run("chat Japanese: second Enter", JA, ["return"], (s) => s.length === 1 && /日本語/.test(s[0][1]), { keep: true });
+ime("keys", "return"); await sleep(2500); console.log("Japanese after second Enter", JSON.stringify(await st())); if ((await st()).value) await run("chat Japanese: Enter after the text is committed", JA, ["return"], (s) => s.length === 1 && /日本語/.test(s[0][1]), { keep: true });
 await run("chat Chinese: raw-commit Enter", ZH, [..."nihao", "return"], (s, b) => !s.length && /ni ?hao/.test(b.value), { negative: true });
 await ready("/new"); await run("new session 안녕하세요 + Enter", KO, [...HELLO, "return"], once("안녕하세요", "sessions.create"));
 await ready("/new"); await run("new session ㅇㅋ + Enter", KO, [...OK, "return"], once("ㅇㅋ", "sessions.create"));

@@ -8,6 +8,7 @@
   log({ ev: "load", ua: navigator.userAgent, path: location.pathname });
   for (const type of ["compositionstart", "compositionupdate", "compositionend"])
     window.addEventListener(type, (e) => log({ ev: type, ts: +e.timeStamp.toFixed(1), data: e.data, value: val(e), el: where(e) }), true);
+  for (const type of ["keyup", "blur", "focus"]) window.addEventListener(type, (e) => { if (e.target?.tagName === "TEXTAREA") log({ ev: type, ts: +e.timeStamp.toFixed(1), key: e.key, value: val(e) }); }, true);
   window.addEventListener("keydown", (e) => {
     if (e.target?.tagName !== "TEXTAREA") return;
     if (e.key !== "Enter" && e.code !== "Enter" && e.code !== "NumpadEnter") return;
@@ -39,6 +40,7 @@
         sent: g ? (await g.findRequests()).filter((r) => /^(chat\.send|sessions\.create)$/.test(r.method)).map((r) => [r.method, r.params?.message]) : [],
         queue: [...document.querySelectorAll(".chat-queue__item")].map((x) => x.querySelector("textarea") ? "[editing] " + x.querySelector("textarea").value : x.querySelector(".chat-queue__text")?.textContent?.trim() ?? x.textContent.trim().slice(0, 60)) }; },
     focus: (sel) => { vis(sel)?.focus(); return !!vis(sel); },
+    selectall: (sel) => { const t = vis(sel); t?.focus(); t?.select(); return !!t; },
     goto: (u) => { setTimeout(() => location.assign(u), 50); return 1; },
     offline: async () => { const g = window.openclawControlUiE2eGateway; await g.setOnline(false); await g.closeLatest(); return 1; },
     openqueue: () => { const t = document.querySelector(".chat-queue__item"); for (const [k, d] of [["click", 1], ["click", 2], ["dblclick", 2]]) t?.dispatchEvent(new MouseEvent(k, { bubbles: true, cancelable: true, detail: d })); return !!t; },
