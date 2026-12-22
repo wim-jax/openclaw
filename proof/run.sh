@@ -7,6 +7,6 @@ for i in $(seq 120); do curl -fsS -o /dev/null http://127.0.0.1:19331/chat && br
 echo "SERVED $1 $(git -C "$2" rev-parse --short HEAD) sha=$(curl -fsS http://127.0.0.1:19331/src/lib/ime.ts | shasum | cut -c1-10) hangul=$(curl -fsS http://127.0.0.1:19331/src/lib/ime.ts | grep -ci hangul)"
 if [ "$NAME" = safari ]; then open -a Safari http://127.0.0.1:19331/chat
 else "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --no-first-run --no-default-browser-check --disable-search-engine-choice-screen --use-mock-keychain --password-store=basic --user-data-dir=/tmp/chrome-$1 http://127.0.0.1:19331/chat >/dev/null 2>&1 & fi
-sleep 45; screencapture -x out/$L-start.png;
+sleep ${SETTLE:-45}; screencapture -x out/$L-start.png;
 node drive.mjs $L http://127.0.0.1:19331 & D=$!; ( sleep 1500; kill $D ) & T=$!; wait $D; kill $T
-screencapture -x out/$L-end.png; pkill -x Safari; pkill -f "Google Chrome"; kill $P $M; sleep 3; true
+screencapture -x out/$L-end.png; [ -n "$KEEP" ] || pkill -x Safari; pkill -f "Google Chrome"; kill $P $M; sleep 3; true

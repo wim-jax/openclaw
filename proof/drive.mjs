@@ -9,7 +9,7 @@ const select = async (id) => { for (let i = 0; i < 8; i++) { ime("select", id); 
 const st = async () => { for (let i = 0; i < 15; i++) { const s = await page("state").catch(() => null); if (s && !s.err) return s; await sleep(1500); } throw new Error("page not responding"); };
 const ready = async (path) => { for (let t = 0; t < 3; t++) { const old = (await page("state").catch(() => null))?.run; if (old) await page("goto", path); else execFileSync("open", ["-a", app, base + path]);
   for (let i = 0; i < 90; i++) { await sleep(1000); const s = await page("state").catch(() => null); if (s?.ready && s.run !== old) { await sleep(8000); const z = await st(); if (z.run === s.run) return; } } console.log("reload", path); } throw new Error("not ready " + path); };
-const wantCal = { [KO]: (s) => s.value === "ㅁ" && (app !== "Safari" || s.composing), [JA]: (s) => s.value === "あ", [ZH]: (s) => s.value === "a" && s.composing, [EN]: (s) => s.value === "a" && !s.composing };
+const wantCal = { [KO]: (s) => s.value === "ㅁ", [JA]: (s) => s.value === "あ", [ZH]: (s) => s.value === "a" && s.composing, [EN]: (s) => s.value === "a" && !s.composing };
 // type one letter to confirm the input source is live in the browser, then clear it
 async function arm(src, sel) {
   for (let i = 0; i < 14; i++) {
@@ -22,7 +22,7 @@ async function arm(src, sel) {
     if (ok && c.value === "" && !c.composing) return;
     execFileSync("open", ["-a", "Finder"]); await sleep(1200); front(); await sleep(2000);
   }
-  throw new Error("could not arm " + src + (src === KO ? " with composition events" : ""));
+  throw new Error("could not arm " + src);
 }
 const results = []; let shot = 0;
 async function run(name, src, keys, want, { sel = "textarea", keep, negative } = {}) {
@@ -37,6 +37,9 @@ async function run(name, src, keys, want, { sel = "textarea", keep, negative } =
 }
 const HELLO = [..."dkssudgktpdy"], OK = [..."dz"], once = (t, m = "chat.send") => (s) => s.length === 1 && s[0][0] === m && s[0][1] === t;
 front(); await sleep(3000); await ready("/chat");
+if (process.env.WARM) for (let i = 0; i < 14; i++) { // Safari switches between plain insertion and composition events per process
+  try { await arm(KO, "textarea"); await page("pref", "modifier-enter"); if (i % 4 === 0) await ready("/chat"); await arm(KO, "textarea"); ime("keys", ..."dkssud", "return"); await sleep(1500); await arm(KO, "textarea"); ime("keys", ..."dkssud"); await sleep(1200); const c = (await st()).composing; ime("keys", "cmd+return"); await sleep(2500); console.log("warm", i, "composition events:", c); if (c) break; } catch (e) { console.log("warm", i, e.message); } }
+await page("pref", "enter"); await ready("/chat");
 await run("chat 안녕하세요 + Enter", KO, [...HELLO, "return"], once("안녕하세요"));
 await run("chat ㅇㅋ + Enter", KO, [...OK, "return"], once("ㅇㅋ"));
 await run("chat 안녕 + Shift+Enter", KO, [..."dkssud", "shift+return"], (s, b) => !s.length && b.value === "안녕\n", { negative: true });

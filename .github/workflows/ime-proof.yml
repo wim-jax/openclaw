@@ -3,10 +3,10 @@ on: push
 permissions: { contents: read }
 jobs:
   proof:
-    strategy: { fail-fast: false, matrix: { include: [{ name: safari, app: Safari }] } }
+    strategy: { fail-fast: false, matrix: { try: [1, 2, 3, 4] } }
     runs-on: macos-15-intel
     timeout-minutes: 80
-    env: { NAME: "${{ matrix.name }}", APP: "${{ matrix.app }}" }
+    env: { NAME: safari, APP: Safari }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -19,11 +19,11 @@ jobs:
           cd ../repo && npm i -g corepack@latest --force >/dev/null && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile | tail -2
       - name: warm up Safari and the input method
         run: open -a Safari about:blank; sleep 20; proof/ime select com.apple.inputmethod.Korean.2SetKorean; sleep 3; pkill -x Safari; sleep 5
-      - run: cd repo && H=$(git rev-parse HEAD) && git checkout -q HEAD^2 && ../proof/run.sh base "$PWD"; git checkout -q $H
+      - run: cd repo && H=$(git rev-parse HEAD) && git checkout -q HEAD^2 && WARM=1 KEEP=1 ../proof/run.sh base "$PWD"; git checkout -q $H
         timeout-minutes: 30
       - if: always()
         run: cd repo && ../proof/run.sh head "$PWD"
         timeout-minutes: 30
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "proof-${{ matrix.name }}", path: proof/out }
+        with: { name: "proof-${{ matrix.try }}", path: proof/out }
