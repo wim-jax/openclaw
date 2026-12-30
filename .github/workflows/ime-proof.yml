@@ -1,0 +1,26 @@
+name: Windows IME probe
+on: push
+permissions: { contents: read }
+jobs:
+  probe:
+    strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption; whoami
+          try { Add-WindowsCapability -Online -Name 'Language.Basic~~~ko-KR~0.0.1.0' | Out-String } catch { "capability: $_" }
+          Get-WindowsCapability -Online -Name 'Language.Basic~~~ko-KR*' | Format-List Name, State
+          Test-Path C:\Windows\System32\IME\IMEKR
+      - shell: powershell
+        run: |
+          $l = New-WinUserLanguageList ko-KR; $l | Format-List LanguageTag, InputMethodTips
+          Set-WinUserLanguageList $l -Force; Start-Sleep 3; Get-WinUserLanguageList | Format-List LanguageTag, InputMethodTips
+          Start-Process ctfmon.exe; Start-Sleep 3; Get-Process ctfmon, explorer, TextInputHost -ErrorAction SilentlyContinue | Format-Table Name, SessionId
+      - run: node proof/probe.mjs
+        env: { PYTHONIOENCODING: utf-8 }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "probe-${{ matrix.os }}", path: proof/*.png }
